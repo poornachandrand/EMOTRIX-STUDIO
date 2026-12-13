@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 2. AI Support Companion</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <section class="card">
+    <div class="kicker">Modality A • AI Support Chatbot & Text Reflection (FR-03 & FR-08)</div>
+    <h1>Student Well-Being AI Companion</h1>
+    <p class="muted" id="consentNotice"></p>
+
+    <div id="crisisBanner" class="crisis-banner">
+      <strong>Urgent Support Notice:</strong> If you are in immediate distress, please contact a trusted person,
+      <strong>MSRIT Campus Counseling Center</strong>, or <strong>Tele-MANAS 24/7 Helpline (14416 / 1800-891-4416)</strong>.
+    </div>
+
+    <div class="chat-box" id="chatBox">
+      <div class="msg-bot">Hello! I am your non-diagnostic EMOTRIX reflection companion. Tell me how your classes, exams, or energy levels feel today, or click a quick topic below.</div>
+    </div>
+
+    <div class="row">
+      <button type="button" onclick="quickAsk('I feel stressed and overwhelmed about upcoming exams.')">Exam Stress</button>
+      <button type="button" onclick="quickAsk('I am feeling low energy and tired after lectures.')">Low Energy / Tired</button>
+      <button type="button" onclick="quickAsk('I feel focused and ready to finish my lab work.')">Feeling Focused</button>
+    </div>
+
+    <div class="row">
+      <input type="text" id="chatInput" placeholder="Type your reflection here..." style="flex:1;" />
+      <button type="button" class="btn-primary" id="sendBtn">Send & Analyze</button>
+      <a class="btn-link" href="voice.html">Next: Voice Prosody →</a>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("companion.html");
+  const st = EMOTRIX.getState();
+  if (!st.consent.text) {
+    document.getElementById("consentNotice").innerHTML = "Notice: Text opt-in was unchecked on Home—enabling automatically for this reflection.";
+    st.consent.text = true;
+    EMOTRIX.saveState(st);
+  } else {
+    document.getElementById("consentNotice").textContent = "Consent Active: Text reflection is analyzed locally in browser memory.";
+  }
+
+  function appendMsg(cls, text) {
+    const box = document.getElementById("chatBox");
+    const div = document.createElement("div");
+    div.className = cls;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function processText(raw) {
+    if (!raw.trim()) return;
+    appendMsg("msg-user", raw);
+    const t0 = performance.now();
+    const low = raw.toLowerCase();
+    document.getElementById("crisisBanner").style.display = /(suicide|self[- ]?harm|end my life|hurt myself|urgent help|crisis)/i.test(raw) ? "block" : "none";
+
+    let label = "Neutral / Reflective Cues", conf = 0.70, valence = 0.65, reply = "";
+    if (/(stress|exam|overwhelm|anxi|worr|deadline|pressure)/.test(low)) {
+      label = "Stress / Worry Cues"; conf = 0.79; valence = 0.40;
+      reply = "It sounds like academic pressure is heavy right now. Try picking just one 10-minute starter task, or run a 2-minute 4-4-4 breathing reset on the Mood & Breathing page.";
+    } else if (/(sad|tired|exhaust|lonely|down|drain|low)/.test(low)) {
+      label = "Low Energy / Sadness Cues"; conf = 0.75; valence = 0.38;
+      reply = "Thank you for sharing that. When energy dips, a short screen break, a glass of water, and talking with a trusted friend or MSRIT mentor can help lighten the load.";
+    } else if (/(happy|good|great|confident|excited|calm|ready|focus)/.test(low)) {
+      label = "Positive / Engaged Cues"; conf = 0.82; valence = 0.84;
+      reply = "Great momentum! This is an ideal window for a 45-minute deep-work block on your top priority before taking a short rest.";
+    } else {
+      reply = "I have recorded your reflection cues. Would you like to pair this with a quick voice/camera check or view your Multimodal Fusion summary?";
+    }
+
+    const ms = Math.max(2, Math.round(performance.now() - t0));
+    st.text = { label, conf, valence, ms, snippet: raw };
+    EMOTRIX.saveState(st);
+    setTimeout(() => appendMsg("msg-bot", `${reply} [Tentative Cue: ${label} • ${Math.round(conf * 100)}% conf]`), 180);
+  }
+
+  function quickAsk(txt) {
+    document.getElementById("chatInput").value = txt;
+    processText(txt);
+    document.getElementById("chatInput").value = "";
+  }
+
+  document.getElementById("sendBtn").addEventListener("click", () => {
+    const inp = document.getElementById("chatInput");
+    processText(inp.value);
+    inp.value = "";
+  });
+  document.getElementById("chatInput").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("sendBtn").click(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 1. Welcome & Consent</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <section class="card">
+    <div class="kicker">Step 1 • Purpose, Limitations & Granular Consent (FR-01 & FR-02)</div>
+    <h1>Welcome to EMOTRIX Student Well-Being Support System</h1>
+    <p class="muted">
+      <strong>Academic & Non-Diagnostic Notice:</strong> This prototype explores how optional text, voice, and facial cues can support student self-reflection.
+      Any emotion estimate is an uncertain indicator—never a clinical diagnosis or academic evaluation. All sensors default to <strong>OFF</strong>.
+    </p>
+    <div class="grid-3">
+      <label class="consent-box">
+        <input type="checkbox" id="cText" />
+        <div><strong>Enable Text Reflection (Opt-In)</strong><br><span class="muted">Allows AI Companion & text sentiment analysis locally.</span></div>
+      </label>
+      <label class="consent-box">
+        <input type="checkbox" id="cVoice" />
+        <div><strong>Enable Microphone Prosody (Opt-In)</strong><br><span class="muted">Allows short acoustic vocal checks; discarded on clear.</span></div>
+      </label>
+      <label class="consent-box">
+        <input type="checkbox" id="cCam" />
+        <div><strong>Enable Camera Vision (Opt-In)</strong><br><span class="muted">Processes visible facial cues in memory only.</span></div>
+      </label>
+    </div>
+    <div class="row" style="margin-top:16px;">
+      <label style="font-size:0.88rem;font-weight:600;">Authoritative Student Self-Report:</label>
+      <select id="selfReport" style="max-width:280px;">
+        <option value="Calm / Focused">Calm / Focused</option>
+        <option value="Happy / Energized">Happy / Energized</option>
+        <option value="Stressed / Overwhelmed">Stressed / Overwhelmed</option>
+        <option value="Low Energy / Sad">Low Energy / Sad</option>
+        <option value="Worried / Anxious">Worried / Anxious</option>
+      </select>
+      <button type="button" class="btn-primary" id="saveBtn">Save Consent & Continue to AI Companion →</button>
+    </div>
+  </section>
+
+  <section class="grid-3">
+    <div class="card">
+      <div class="kicker">Module 1 & 2</div>
+      <h2>AI Support Chatbot & Voice</h2>
+      <p class="muted">Chat with the empathetic well-being companion or run a live vocal energy & Vosk speech check.</p>
+      <a class="btn-link" href="companion.html">Open AI Companion</a>
+      <a class="btn-link" href="voice.html" style="margin-left:6px;">Open Voice Lab</a>
+    </div>
+    <div class="card">
+      <div class="kicker">Module 3 & 4</div>
+      <h2>Camera Vision & Fusion</h2>
+      <p class="muted">Analyze facial expression cues with live suggestion history and confidence-aware late fusion.</p>
+      <a class="btn-link" href="camera.html">Open Camera Vision</a>
+      <a class="btn-link" href="fusion.html" style="margin-left:6px;">Open Fusion Summary</a>
+    </div>
+    <div class="card">
+      <div class="kicker">Module 5 & 6</div>
+      <h2>Mood Trends & Stress Planner</h2>
+      <p class="muted">Track weekly mood charts, run 4-4-4 guided breathing, and generate an exam study plan.</p>
+      <a class="btn-link" href="trends.html">Open Mood & Breathing</a>
+      <a class="btn-link" href="stress.html" style="margin-left:6px;">Open Stress Planner</a>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("index.html");
+  const st = EMOTRIX.getState();
+  document.getElementById("cText").checked = st.consent.text;
+  document.getElementById("cVoice").checked = st.consent.voice;
+  document.getElementById("cCam").checked = st.consent.cam;
+  document.getElementById("selfReport").value = st.selfReport;
+
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    st.consent.text = document.getElementById("cText").checked;
+    st.consent.voice = document.getElementById("cVoice").checked;
+    st.consent.cam = document.getElementById("cCam").checked;
+    st.selfReport = document.getElementById("selfReport").value;
+    EMOTRIX.saveState(st);
+    window.location.href = "companion.html";
+  });
+</script>
+</body>
+</html>

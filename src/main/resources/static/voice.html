@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 3. Live Voice Prosody & Vosk STT</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <div class="grid-2">
+    <section class="card">
+      <div class="kicker">Modality B • Real Java Acoustic Prosody & Vosk Speech-to-Text</div>
+      <h1>Live Microphone Prosody & Voice Q&A</h1>
+      <p class="muted">Records your actual microphone audio (16 kHz PCM) and sends it to the local Java <code>VoiceAnalysisService</code> & offline Vosk engine for real pitch, speech activity, and spoken AI companion replies.</p>
+
+      <label class="consent-box" style="margin-bottom:14px;">
+        <input type="checkbox" id="micConsent" />
+        <div><strong>Grant Microphone Permission for Live Analysis</strong></div>
+      </label>
+
+      <div class="row">
+        <button type="button" class="btn-primary" id="btnStart" disabled>Start Recording</button>
+        <button type="button" id="btnStop" disabled>Stop & Analyze Live Voice</button>
+        <button type="button" class="btn-danger" id="btnDelete">Delete Audio</button>
+      </div>
+
+      <div class="bar-wrap"><div class="bar-fill" id="meter"></div></div>
+      <p class="muted" id="status" style="margin-top:10px;">Status: Tick microphone permission above and click Start Recording.</p>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <div class="metric-pill"><span>Detected Vocal State</span><strong id="mCue">—</strong></div>
+        <div class="metric-pill"><span>Pitch & Voiced Activity</span><strong id="mStats">—</strong></div>
+      </div>
+
+      <div id="voiceSuggestionBanner" style="background:#1a1d24;border:1px solid #e11d48;border-radius:8px;padding:14px;font-weight:600;font-size:0.92rem;margin-top:14px;line-height:1.45;">
+        Voice Well-Being Tip: Record your voice (try speaking a question or how you feel) to get live acoustic analysis and tailored suggestions.
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;flex-direction:column;">
+      <div class="row" style="justify-content:space-between;margin-top:0;">
+        <div>
+          <div class="kicker">Live Acoustic & Transcript Log</div>
+          <h2>Voice Suggestion History</h2>
+        </div>
+        <button type="button" id="btnClearVoiceHist">Clear History</button>
+      </div>
+      <textarea id="voiceHistoryBox" readonly style="flex:1;min-height:330px;margin-top:10px;line-height:1.5;">Live Voice Prosody & Vosk Transcript History
+----------------------------------------------
+</textarea>
+      <div class="row" style="justify-content:flex-end;">
+        <a class="btn-link btn-primary" href="camera.html">Next: Camera Vision →</a>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("voice.html");
+  const st = EMOTRIX.getState();
+  const micConsent = document.getElementById("micConsent");
+  micConsent.checked = st.consent.voice;
+  document.getElementById("btnStart").disabled = !micConsent.checked;
+
+  micConsent.addEventListener("change", () => {
+    st.consent.voice = micConsent.checked;
+    EMOTRIX.saveState(st);
+    document.getElementById("btnStart").disabled = !micConsent.checked;
+  });
+
+  let stream = null, audioCtx = null, processor = null, pcmChunks = [];
+
+  function downsampleTo16k(float32Arr, inputRate) {
+    const ratio = inputRate / 16000;
+    const newLen = Math.round(float32Arr.length / ratio);
+    const out = new Int16Array(newLen);
+    for (let i = 0; i < newLen; i++) {
+      const idx = Math.min(float32Arr.length - 1, Math.round(i * ratio));
+      const s = Math.max(-1, Math.min(1, float32Arr[idx]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return out;
+  }
+
+  document.getElementById("btnStart").addEventListener("click", async () => {
+    pcmChunks = [];
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(stream);
+      processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = e => {
+        const ch = e.inputBuffer.getChannelData(0);
+        pcmChunks.push(new Float32Array(ch));
+        let sum = 0;
+        for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+        const rms = Math.sqrt(sum / ch.length);
+        document.getElementById("meter").style.width = Math.min(100, Math.round(rms * 500)) + "%";
+      };
+      src.connect(processor);
+      processor.connect(audioCtx.destination);
+      document.getElementById("btnStart").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+      document.getElementById("status").textContent = "Recording live microphone audio... Speak naturally, then click Stop & Analyze.";
+    } catch (err) {
+      document.getElementById("status").textContent = "Microphone Error: " + err.message;
+    }
+  });
+
+  document.getElementById("btnStop").addEventListener("click", async () => {
+    const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+    if (processor) { processor.disconnect(); processor = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById("btnStop").disabled = true;
+    document.getElementById("btnStart").disabled = !micConsent.checked;
+    document.getElementById("meter").style.width = "0%";
+    document.getElementById("status").textContent = "Analyzing live voice with Java VoiceAnalysisService & Vosk STT...";
+
+    let totalLen = pcmChunks.reduce((acc, c) => acc + c.length, 0);
+    let merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of pcmChunks) { merged.set(c, offset); offset += c.length; }
+
+    const pcm16 = downsampleTo16k(merged, sampleRate);
+    const t0 = performance.now();
+    try {
+      const resp = await fetch("/api/analyze-voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: pcm16.buffer
+      });
+      const res = await resp.json();
+      const ms = Math.max(8, Math.round(performance.now() - t0));
+
+      document.getElementById("mCue").textContent = res.cue || "Analyzed";
+      document.getElementById("mStats").textContent = `${res.pitchHz || 0} Hz • ${res.voicedPct || 0}% voiced`;
+      document.getElementById("voiceSuggestionBanner").textContent = res.tip || "";
+      document.getElementById("status").textContent = `Live Java Analysis Complete (${ms} ms)` + (res.transcript ? ` • Recognized: "${res.transcript}"` : "");
+
+      const stamp = new Date().toTimeString().split(" ")[0];
+      const box = document.getElementById("voiceHistoryBox");
+      box.value += `[${stamp}] ${res.cue} (${res.pitchHz} Hz, ${res.voicedPct}% voiced)\n${res.tip}\n\n`;
+      box.scrollTop = box.scrollHeight;
+
+      st.voice = { label: res.cue, conf: 0.78, valence: res.valence || 0.70, ms };
+      EMOTRIX.saveState(st);
+    } catch (err) {
+      document.getElementById("status").textContent = "Bridge Error: Ensure EMOTRIX Studio Java app is running (" + err.message + ").";
+    }
+  });
+
+  document.getElementById("btnClearVoiceHist").addEventListener("click", () => {
+    document.getElementById("voiceHistoryBox").value = "Live Voice Prosody & Vosk Transcript History\n----------------------------------------------\n";
+  });
+  document.getElementById("btnDelete").addEventListener("click", () => {
+    pcmChunks = [];
+    st.voice = null;
+    EMOTRIX.saveState(st);
+    document.getElementById("mCue").textContent = "Deleted";
+    document.getElementById("mStats").textContent = "—";
+    document.getElementById("voiceSuggestionBanner").textContent = "Recording deleted from memory.";
+    document.getElementById("status").textContent = "Audio deleted from session memory.";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 6. Mood Trends & Guided Breathing</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <div class="grid-2">
+    <section class="card">
+      <div class="kicker">Longitudinal Reflection • Mood Tracking Dashboard</div>
+      <h1>Weekly Well-Being & Mood Trend Graph</h1>
+      <svg id="moodSvg" viewBox="0 0 520 210" style="width:100%;background:#0b0e14;border:1px solid rgba(255,255,255,0.1);border-radius:10px;"></svg>
+      <div class="row">
+        <select id="moodPick" style="max-width:250px;">
+          <option value="85">Happy / Energized (85)</option>
+          <option value="74" selected>Calm / Focused (74)</option>
+          <option value="52">Stressed / Anxious (52)</option>
+          <option value="44">Low Energy / Sad (44)</option>
+        </select>
+        <button type="button" class="btn-primary" id="btnLogMood">Log Mood Point</button>
+        <button type="button" class="btn-danger" id="btnWipeMood">Delete Mood History</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="kicker">Autonomic Reset • Guided Breathing Exercise</div>
+      <h1>4-4-4 Box Breathing Pacer</h1>
+      <p class="muted">Follow the guided rhythm (Inhale 4s → Hold 4s → Exhale 4s) to reduce exam tension.</p>
+      <div class="metric-pill" style="text-align:center;padding:24px;margin:14px 0;">
+        <span id="breathHint">Press Start to begin 12-second cycle</span>
+        <strong id="breathPhase" style="font-size:1.7rem;">READY</strong>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="breathBar"></div></div>
+      <div class="row" style="margin-top:16px;">
+        <button type="button" class="btn-primary" id="bStart">Start Breathing</button>
+        <button type="button" id="bStop" disabled>Stop</button>
+        <a class="btn-link" href="stress.html" style="margin-left:auto;">Next: Stress & Support →</a>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("trends.html");
+  const st = EMOTRIX.getState();
+
+  function drawChart() {
+    const svg = document.getElementById("moodSvg");
+    const data = st.moodHistory;
+    if (!data.length) {
+      svg.innerHTML = `<text x="260" y="108" fill="#9ca3af" text-anchor="middle" font-size="14">Mood history cleared. Select a mood below to start logging.</text>`;
+      return;
+    }
+    const w = 520, h = 210, pad = 36;
+    const stepX = data.length > 1 ? (w - pad * 2) / (data.length - 1) : 0;
+    const pts = data.map((d, i) => {
+      const x = pad + i * stepX;
+      const y = h - pad - ((d.score / 100) * (h - pad * 2));
+      return { x, y, label: d.day, score: d.score };
+    });
+    const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
+    const circles = pts.map(p => `
+      <circle cx="${p.x}" cy="${p.y}" r="5" fill="#e11d48" />
+      <text x="${p.x}" y="${p.y - 10}" fill="#fda4af" font-size="11" text-anchor="middle">${p.score}</text>
+      <text x="${p.x}" y="${h - 12}" fill="#9ca3af" font-size="11" text-anchor="middle">${p.label}</text>
+    `).join("");
+    svg.innerHTML = `
+      <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="rgba(255,255,255,0.15)" />
+      <polyline fill="none" stroke="#e11d48" stroke-width="3" points="${poly}" />
+      ${circles}
+    `;
+  }
+  drawChart();
+
+  document.getElementById("btnLogMood").addEventListener("click", () => {
+    const score = parseInt(document.getElementById("moodPick").value, 10);
+    st.moodHistory.push({ day: "Now #" + (st.moodHistory.length + 1), score });
+    EMOTRIX.saveState(st);
+    drawChart();
+  });
+
+  document.getElementById("btnWipeMood").addEventListener("click", () => {
+    st.moodHistory = [];
+    EMOTRIX.saveState(st);
+    drawChart();
+  });
+
+  let bTimer = null, tick = 0;
+  document.getElementById("bStart").addEventListener("click", () => {
+    document.getElementById("bStart").disabled = true;
+    document.getElementById("bStop").disabled = false;
+    bTimer = setInterval(() => {
+      tick = (tick + 1) % 48;
+      const sec = Math.floor(tick / 4);
+      if (sec < 4) {
+        document.getElementById("breathPhase").textContent = `INHALE (${4 - sec}s)`;
+        document.getElementById("breathBar").style.width = (((tick + 1) / 16) * 100) + "%";
+      } else if (sec < 8) {
+        document.getElementById("breathPhase").textContent = `HOLD (${8 - sec}s)`;
+        document.getElementById("breathBar").style.width = "100%";
+      } else {
+        document.getElementById("breathPhase").textContent = `EXHALE (${12 - sec}s)`;
+        document.getElementById("breathBar").style.width = ((1 - ((tick - 32) / 16)) * 100) + "%";
+      }
+    }, 250);
+  });
+
+  document.getElementById("bStop").addEventListener("click", () => {
+    clearInterval(bTimer);
+    document.getElementById("bStart").disabled = false;
+    document.getElementById("bStop").disabled = true;
+    document.getElementById("breathPhase").textContent = "READY";
+    document.getElementById("breathBar").style.width = "0%";
+  });
+</script>
+</body>
+</html>

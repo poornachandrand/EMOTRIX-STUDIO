@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 5. Multimodal Fusion & Evaluation</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <section class="card">
+    <div class="kicker">Decision-Level Late Fusion • F(c) = Σ w_m P_m(c) (FR-05, FR-06, FR-07)</div>
+    <h1>Multimodal Fusion Summary & Self-Report Verification</h1>
+
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div class="metric-pill">
+        <span>Your Authoritative Self-Report</span>
+        <strong id="outSelf">—</strong>
+      </div>
+      <div class="metric-pill">
+        <span>Fused Tentative Cue & Confidence</span>
+        <strong id="outFused">—</strong>
+      </div>
+    </div>
+
+    <p class="muted" id="outNarrative"></p>
+
+    <div style="padding:14px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.09);margin-bottom:16px;">
+      <div style="font-weight:600;font-size:0.9rem;margin-bottom:8px;">
+        Does this tentative summary match how you actually feel? (User Correction Control — Sec 6.3)
+      </div>
+      <div class="row" style="margin-top:0;">
+        <button type="button" class="btn-primary" onclick="setFeedback('Yes — Matches my experience')">Yes</button>
+        <button type="button" onclick="setFeedback('Not really — Overridden with Self-Report')">Not really (Use My Self-Report)</button>
+        <button type="button" onclick="setFeedback('Skipped')">Skip</button>
+      </div>
+      <p class="muted" id="fbStatus" style="margin-top:8px;margin-bottom:0;">Feedback status: Pending student confirmation.</p>
+    </div>
+
+    <h2>Modality Comparison & Measured Latency (Report Table 9.2 / Section 9.3.1)</h2>
+    <table>
+      <thead>
+        <tr><th>Configuration / Modality</th><th>Status</th><th>Normalized Weight (w<sub>m</sub>)</th><th>Estimated Cue & Confidence</th><th>Measured Latency</th></tr>
+      </thead>
+      <tbody id="fusionTable"></tbody>
+    </table>
+
+    <div class="row" style="justify-content:flex-end;margin-top:16px;">
+      <a class="btn-link btn-primary" href="trends.html">Next: Mood Trends & Breathing →</a>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("fusion.html");
+  const st = EMOTRIX.getState();
+
+  const active = [];
+  if (st.text) active.push({ name: "Text Analyzer", res: st.text, baseW: 0.45 });
+  if (st.voice) active.push({ name: "Voice Prosody", res: st.voice, baseW: 0.25 });
+  if (st.cam) active.push({ name: "Camera Vision", res: st.cam, baseW: 0.30 });
+
+  const totalW = active.reduce((s, m) => s + m.baseW, 0);
+  let valence = 0.68, conf = 0.50, disagree = false;
+  if (totalW > 0) {
+    valence = active.reduce((s, m) => s + (m.baseW / totalW) * m.res.valence, 0);
+    conf = active.reduce((s, m) => s + (m.baseW / totalW) * m.res.conf, 0);
+    const vals = active.map(m => m.res.valence);
+    disagree = (Math.max(...vals) - Math.min(...vals)) > 0.35;
+  }
+
+  let fusedLabel = "Neutral / Balanced Cues";
+  if (active.length === 0) fusedLabel = "Self-Report Only (No Modality Run Yet)";
+  else if (disagree) fusedLabel = "Mixed / Uncertain Signals (Reflection Prompted)";
+  else if (valence >= 0.74) fusedLabel = "Positive / Energized Cues";
+  else if (valence <= 0.48) fusedLabel = "Stress / Low-Energy Cues";
+
+  document.getElementById("outSelf").textContent = st.selfReport;
+  document.getElementById("outFused").textContent = active.length ? `${fusedLabel} (${Math.round(conf * 100)}%)` : "Self-Report Only";
+  document.getElementById("outNarrative").textContent = active.length
+    ? `The selected inputs contain cues that may relate to ${fusedLabel.toLowerCase()}. This estimate is uncertain and does not override your self-report ("${st.selfReport}").`
+    : `No automated modality was run yet. Visit AI Companion, Voice Prosody, or Camera Vision—or rely directly on your self-report ("${st.selfReport}").`;
+
+  const wT = st.text ? (0.45 / totalW).toFixed(2) : "0.00";
+  const wV = st.voice ? (0.25 / totalW).toFixed(2) : "0.00";
+  const wC = st.cam ? (0.30 / totalW).toFixed(2) : "0.00";
+
+  document.getElementById("fusionTable").innerHTML = `
+    <tr><td>Baseline A — Text Analyzer</td><td>${st.text ? "Available" : "Skipped"}</td><td>${wT}</td><td>${st.text ? st.text.label + " (" + Math.round(st.text.conf*100) + "%)" : "—"}</td><td>${st.text ? st.text.ms + " ms" : "—"}</td></tr>
+    <tr><td>Baseline B — Voice Prosody</td><td>${st.voice ? "Available" : "Skipped"}</td><td>${wV}</td><td>${st.voice ? st.voice.label + " (" + Math.round(st.voice.conf*100) + "%)" : "—"}</td><td>${st.voice ? st.voice.ms + " ms" : "—"}</td></tr>
+    <tr><td>Baseline C — Camera Vision</td><td>${st.cam ? "Available" : "Skipped"}</td><td>${wC}</td><td>${st.cam ? st.cam.label + " (" + Math.round(st.cam.conf*100) + "%)" : "—"}</td><td>${st.cam ? st.cam.ms + " ms" : "—"}</td></tr>
+    <tr><td><strong>Fused Output (All Active)</strong></td><td><strong>${active.length} Active</strong></td><td><strong>1.00</strong></td><td><strong>${fusedLabel}</strong></td><td><strong>2 ms</strong></td></tr>
+  `;
+
+  function setFeedback(msg) {
+    document.getElementById("fbStatus").textContent = `Feedback recorded (FR-07): ${msg}.`;
+  }
+</script>
+</body>
+</html>

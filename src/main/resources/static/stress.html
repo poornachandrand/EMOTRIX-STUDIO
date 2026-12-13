@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 7. Stress Assessment & Support Directory</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <div class="grid-2">
+    <section class="card">
+      <div class="kicker">Stress Level Assessment & Exam Support Mode</div>
+      <h1>4-Factor Student Stress Questionnaire</h1>
+      <p class="muted">1. Exam & Assignment Deadline Pressure (1–10):</p>
+      <input type="range" id="s1" min="1" max="10" value="6" />
+      <p class="muted">2. Sleep Fatigue & Low Energy (1–10):</p>
+      <input type="range" id="s2" min="1" max="10" value="5" />
+      <p class="muted">3. Difficulty Concentrating / Distraction (1–10):</p>
+      <input type="range" id="s3" min="1" max="10" value="5" />
+      <p class="muted">4. Physical Tension / Restlessness (1–10):</p>
+      <input type="range" id="s4" min="1" max="10" value="4" />
+
+      <div class="row" style="margin-top:16px;">
+        <button type="button" class="btn-primary" id="btnCalc">Calculate Stress & Generate Study Plan</button>
+      </div>
+
+      <div id="planBox" class="support-card" style="margin-top:14px;white-space:pre-line;line-height:1.5;">
+        Adjust the sliders above and click Calculate to generate your personalized exam stress & study schedule.
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="kicker">Verified Campus & National Support Directory (FR-12)</div>
+      <h1>Human Support & Crisis Resources</h1>
+      <div style="display:grid;gap:10px;margin-top:10px;">
+        <div class="support-card">
+          <strong>MSRIT Student Counseling & Wellness Center</strong>
+          <p class="muted" style="margin:4px 0 0;">Confidential on-campus counseling • Mon–Sat, 9:00 AM – 5:00 PM (Student Welfare Office, MSRIT Bangalore).</p>
+        </div>
+        <div class="support-card">
+          <strong>Tele-MANAS 24/7 Student & Mental Health Helpline</strong>
+          <p class="muted" style="margin:4px 0 0;">Toll-Free 24/7 Audio Support: <strong>14416</strong> or <strong>1800-891-4416</strong> (English, Kannada & Hindi).</p>
+        </div>
+        <div class="support-card">
+          <strong>Department Faculty Mentor / Proctor</strong>
+          <p class="muted" style="margin:4px 0 0;">Discuss academic workload or exam extensions directly—your private EMOTRIX estimates are never shared with staff (FR-11).</p>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:18px;justify-content:space-between;">
+        <a class="btn-link" href="index.html">← Back to Consent Home</a>
+        <button type="button" class="btn-danger" onclick="EMOTRIX.clearAll()">End & Clear Entire Session (FR-09)</button>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("stress.html");
+  document.getElementById("btnCalc").addEventListener("click", () => {
+    const v1 = +document.getElementById("s1").value;
+    const v2 = +document.getElementById("s2").value;
+    const v3 = +document.getElementById("s3").value;
+    const v4 = +document.getElementById("s4").value;
+    const score = Math.round(((v1 + v2 + v3 + v4) / 40) * 100);
+
+    let level = "LOW STRESS / OPTIMAL FLOW", plan = "";
+    if (score >= 70) {
+      level = "HIGH STRESS";
+      plan = "Exam Stress Support Mode (Recovery Pacing):\n• 00:00–00:05: Run 4-4-4 breathing on the Mood & Breathing page + drink water\n• 00:05–00:30: 25-min Pomodoro on ONE high-yield topic\n• 00:30–00:40: 10-min screen-free walk\n• Tonight: Stop studying 45 mins before sleep.";
+    } else if (score >= 40) {
+      level = "MODERATE STRESS";
+      plan = "Exam Stress Support Mode (Balanced Focus):\n• 00:00–00:45: 45-min Deep Work on core concepts\n• 00:45–00:55: 10-min hydration & eye rest\n• 00:55–01:35: 40-min active recall & past-paper practice.";
+    } else {
+      plan = "Exam Stress Support Mode (High-Output Flow):\n• 00:00–01:00: 60-min timed mock problems on hardest subject\n• 01:00–01:10: 10-min posture stretch\n• 01:10–02:00: Concept summary & self-quiz.";
+    }
+    document.getElementById("planBox").textContent = `STRESS ASSESSMENT SCORE: ${score}/100 (${level})\n\n${plan}`;
+  });
+</script>
+</body>
+</html>

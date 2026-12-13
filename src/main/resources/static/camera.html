@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMOTRIX — 4. Live OpenCV Camera Vision</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header id="appHeader"></header>
+<div class="container">
+  <div class="grid-2">
+    <section class="card">
+      <div class="kicker">Modality C • Real-Time OpenCV Facial Expression Analyzer</div>
+      <h1>Live Camera Vision Studio</h1>
+      <label class="consent-box" style="margin-bottom:10px;">
+        <input type="checkbox" id="camConsent" />
+        <div><strong>I agree to let EMOTRIX analyse my live webcam frames in memory only</strong></div>
+      </label>
+
+      <div class="row" style="margin-bottom:10px;">
+        <button type="button" class="btn-primary" id="btnStart" disabled>Start Live Camera</button>
+        <button type="button" id="btnStop" disabled>Stop Camera</button>
+      </div>
+
+      <div style="position:relative;width:100%;">
+        <video id="camVideo" autoplay muted playsinline disablePictureInPicture style="width:100%;display:block;"></video>
+        <canvas id="overlayCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
+      </div>
+      <canvas id="captureCanvas" width="320" height="240" style="display:none;"></canvas>
+
+      <p class="muted" id="camStatus" style="margin-top:8px;">Status: Tick consent and click Start Live Camera.</p>
+
+      <div id="suggestionBanner" style="background:#1a1d24;border:1px solid #e11d48;border-radius:8px;padding:14px;font-weight:600;font-size:0.92rem;margin-top:8px;line-height:1.45;">
+        Well-Being Tip: Start the camera to get real-time OpenCV expression detection and suggestions.
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;flex-direction:column;">
+      <div class="row" style="justify-content:space-between;margin-top:0;">
+        <div>
+          <div class="kicker">Real-Time Detection Log</div>
+          <h2>Live Suggestion History</h2>
+        </div>
+        <button type="button" id="btnClearHist">Clear History</button>
+      </div>
+      <textarea id="historyBox" readonly style="flex:1;min-height:360px;margin-top:10px;line-height:1.5;">Live OpenCV Expression & Suggestion History
+--------------------------------------------
+</textarea>
+      <div class="row" style="justify-content:flex-end;">
+        <a class="btn-link btn-primary" href="fusion.html">Next: Multimodal Fusion →</a>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="app.js"></script>
+<script>
+  EMOTRIX.renderHeader("camera.html");
+  const st = EMOTRIX.getState();
+  const camConsent = document.getElementById("camConsent");
+  camConsent.checked = st.consent.cam;
+  document.getElementById("btnStart").disabled = !camConsent.checked;
+
+  camConsent.addEventListener("change", () => {
+    st.consent.cam = camConsent.checked;
+    EMOTRIX.saveState(st);
+    document.getElementById("btnStart").disabled = !camConsent.checked;
+  });
+
+  let stream = null, loopTimer = null, busy = false, lastLabel = "", lastLogTime = 0;
+
+  async function sendLiveFrame() {
+    if (busy || !stream) return;
+    const vid = document.getElementById("camVideo");
+    if (!vid || vid.readyState < 2) return;
+
+    busy = true;
+    const t0 = performance.now();
+    try {
+      const cap = document.getElementById("captureCanvas");
+      const cctx = cap.getContext("2d");
+      cctx.drawImage(vid, 0, 0, cap.width, cap.height);
+      const dataUrl = cap.toDataURL("image/jpeg", 0.75);
+
+      const resp = await fetch("/api/analyze-frame", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: dataUrl
+      });
+      const res = await resp.json();
+      const ms = Math.max(5, Math.round(performance.now() - t0));
+
+      const ov = document.getElementById("overlayCanvas");
+      ov.width = vid.clientWidth;
+      ov.height = vid.clientHeight;
+      const octx = ov.getContext("2d");
+      octx.clearRect(0, 0, ov.width, ov.height);
+      if (res.box) {
+        const sx = ov.width / cap.width;
+        const sy = ov.height / cap.height;
+        octx.strokeStyle = "#e11d48";
+        octx.lineWidth = 3;
+        octx.strokeRect(res.box.x * sx, res.box.y * sy, res.box.w * sx, res.box.h * sy);
+      }
+
+      document.getElementById("suggestionBanner").textContent = res.tip || "";
+      if (res.detected && res.label && res.label !== "No Face") {
+        const pct = Math.round((res.confidence || 0) * 100);
+        document.getElementById("camStatus").textContent = `Live OpenCV Detection: ${res.label} (${pct}% confidence • ${ms} ms)`;
+
+        const now = Date.now();
+        if (res.label !== lastLabel || (now - lastLogTime) > 3000) {
+          lastLabel = res.label;
+          lastLogTime = now;
+          const stamp = new Date().toTimeString().split(" ")[0];
+          const box = document.getElementById("historyBox");
+          box.value += `[${stamp}] ${res.label.toUpperCase()} (${pct}%)\n${res.tip}\n\n`;
+          box.scrollTop = box.scrollHeight;
+        }
+
+        const l = res.label.toLowerCase();
+        const valence = l.includes("hap") ? 0.85 : l.includes("sad") ? 0.36 : 0.68;
+        st.cam = { label: res.label + " Expression", conf: res.confidence || 0.75, valence, ms };
+        EMOTRIX.saveState(st);
+      } else {
+        document.getElementById("camStatus").textContent = "Camera Active: Looking for face in frame...";
+      }
+    } catch (err) {
+      document.getElementById("camStatus").textContent = "Bridge Notice: Ensure EMOTRIX Studio Java app is running (" + err.message + ").";
+    } finally {
+      busy = false;
+    }
+  }
+
+  document.getElementById("btnStart").addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      const vid = document.getElementById("camVideo");
+      vid.srcObject = stream;
+      await vid.play();
+      document.getElementById("btnStart").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+      document.getElementById("camStatus").textContent = "Starting live OpenCV facial analysis...";
+      loopTimer = setInterval(sendLiveFrame, 600);
+    } catch (err) {
+      document.getElementById("camStatus").textContent = "Webcam Error: " + err.message + " (If JavaFX Camera tab is open, click Stop Camera there first).";
+    }
+  });
+
+  document.getElementById("btnStop").addEventListener("click", () => {
+    if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById("camVideo").srcObject = null;
+    const ov = document.getElementById("overlayCanvas");
+    ov.getContext("2d").clearRect(0, 0, ov.width, ov.height);
+    document.getElementById("btnStop").disabled = true;
+    document.getElementById("btnStart").disabled = !camConsent.checked;
+    document.getElementById("camStatus").textContent = "Camera stopped.";
+  });
+
+  document.getElementById("btnClearHist").addEventListener("click", () => {
+    lastLabel = "";
+    document.getElementById("historyBox").value = "Live OpenCV Expression & Suggestion History\n--------------------------------------------\n";
+  });
+</script>
+</body>
+</html>
